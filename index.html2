@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2026 年度科技研討會報名</title>
+  <style>
+    /* 1. 基礎字體與全域樣式設定 */
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+                  "Noto Sans", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-size: 16px;            /* 基準字級 */
+      line-height: 1.6;           /* 舒適的行高 */
+      color: #333333;             /* 避免使用純黑，改用深灰提升閱讀舒適度 */
+      background-color: #f8f9fa;
+      max-width: 800px;           /* 稍微放寬容器以利卡片並排 */
+      margin: 40px auto;
+      padding: 30px;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    }
+
+    /* 2. 標題字體與大小優化 */
+    h1 {
+      font-size: 1.75rem;         /* 28px */
+      font-weight: 700;
+      color: #1a252f;
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      font-size: 1.35rem;         /* ~21.6px */
+      font-weight: 600;
+      color: #2c3e50;
+      border-bottom: 2px solid #e9ecef;
+      padding-bottom: 8px;
+      margin-top: 20px;
+      margin-bottom: 20px;
+    }
+
+    /* 3. 導覽列文字 */
+    nav a {
+      font-size: 0.95rem;         /* 15.2px */
+      color: #0066cc;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    nav a:hover {
+      text-decoration: underline;
+    }
+
+    /* 4. Flexbox 卡片區域樣式 */
+    .card-container {
+      display: flex;             /* 開啟 Flexbox 彈性盒模型 */
+      flex-direction: row;       /* 預設：橫向排成一列 */
+      justify-content: center;   /* 水平置中對齊 */
+      align-items: stretch;      /* 保持卡片等高 */
+      gap: 16px;                 /* 卡片之間留 16px 間距 */
+      flex-wrap: wrap;           /* 螢幕過窄時自動換行 */
+      margin-bottom: 30px;
+    }
+
+    .card {
+      background-color: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 16px;
+      flex: 1;                   /* 平分欄位寬度 */
+      min-width: 200px;          /* 最小寬度限制 */
+      box-sizing: border-box;
+      text-align: center;
+    }
+
+    .card h3 {
+      font-size: 1.05rem;
+      color: #1e293b;
+      margin-top: 0;
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      font-size: 0.88rem;
+      color: #64748b;
+      margin: 0;
+    }
+
+    /* 5. 表單欄位與標籤字體優化 */
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.95rem;         /* 15.2px */
+      font-weight: 600;           /* 加粗標籤提高識別度 */
+      color: #495057;
+      margin-bottom: 6px;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      font-weight: normal;
+      margin-right: 15px;
+      cursor: pointer;
+    }
+
+    /* 6. 輸入框文字與控制項 */
+    input[type="text"], 
+    input[type="email"], 
+    input[type="tel"], 
+    select, 
+    textarea {
+      font-family: inherit;      /* 繼承優化後的字型 */
+      font-size: 1rem;            /* 16px，防止 iPhone 自動放大 */
+      color: #212529;
+      width: 100%;
+      padding: 10px 12px;
+      box-sizing: border-box;
+      border: 1px solid #ced4da;
+      border-radius: 6px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #4d90fe;
+      box-shadow: 0 0 0 3px rgba(77, 144, 254, 0.2);
+    }
+
+    /* 7. 按鈕字體與樣式 */
+    button {
+      font-family: inherit;
+      font-size: 1.05rem;         /* 16.8px */
+      font-weight: 600;
+      letter-spacing: 0.5px;      /* 增加字距讓按鈕文字更醒目 */
+      background-color: #0066cc;
+      color: white;
+      padding: 12px 24px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      width: 100%;
+      transition: background-color: 0.2s;
+    }
+
+    button:hover {
+      background-color: #0052a3;
+    }
+
+    /* 8. 補充輔助樣式 */
+    .required {
+      color: #dc3545;
+      margin-left: 2px;
+    }
+
+    footer p {
+      font-size: 0.85rem;         /* 13.6px */
+      color: #6c757d;
+      text-align: center;
+      margin-top: 30px;
+    }
+
+    /* 9. RWD 響應式設計：螢幕寬度小於 768px 時觸發 */
+    @media (max-width: 768px) {
+      body {
+        margin: 10px;             /* 縮小手機端的外邊距 */
+        padding: 15px;            /* 縮小內距讓畫面空間更大 */
+      }
+
+      .card-container {
+        flex-direction: column;   /* 改為直向堆疊 */
+      }
+
+      .card {
+        width: 100%;              /* 讓卡片撐滿整行 */
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>2026 年度科技研討會報名</h1>
+  </header>
+
+  <nav>
+    <a href="#about">活動簡介</a> | <a href="#register">線上報名</a>
+  </nav>
+
+  <main>
+    <!-- 活動場次簡介區塊 -->
+    <section id="about">
+      <h2>研討會亮點</h2>
+      <div class="card-container">
+        <div class="card">
+          <h3>上午場</h3>
+          <p>AI 技術趨勢論壇<br>(09:00 - 12:00)</p>
+        </div>
+        <div class="card">
+          <h3>下午場</h3>
+          <p>前端開發實戰工作坊<br>(13:30 - 16:30)</p>
+        </div>
+        <div class="card">
+          <h3>全日場</h3>
+          <p>包含完整研討會與精緻午餐交流會</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 表單區塊 -->
+    <section id="register">
+      <h2>活動報名表單</h2>
+      
+      <form id="signupForm" action="/submit-registration" method="POST">
+        
+        <!-- 姓名 -->
+        <div class="form-group">
+          <label for="name">姓名 <span class="required">*</span></label>
+          <input type="text" id="name" name="name" required placeholder="請輸入姓名" autocomplete="name">
+        </div>
+
+        <!-- 電子郵件 -->
+        <div class="form-group">
+          <label for="email">電子郵件 <span class="required">*</span></label>
+          <input type="email" id="email" name="email" required placeholder="example@email.com" autocomplete="email">
+        </div>
+
+        <!-- 聯絡電話 -->
+        <div class="form-group">
+          <label for="phone">聯絡電話</label>
+          <input type="tel" id="phone" name="phone" placeholder="0912-345-678" autocomplete="tel">
+        </div>
+
+        <!-- 報名場次 -->
+        <div class="form-group">
+          <label for="session">報名場次</label>
+          <select id="session" name="session">
+            <option value="">-- 請選擇場次 --</option>
+            <option value="morning">上午場：AI 技術趨勢論壇</option>
+            <option value="afternoon">下午場：前端開發實戰工作坊</option>
+            <option value="full-day">全日場：包含上下午所有課程</option>
+          </select>
+        </div>
+
+        <!-- 飲食需求 -->
+        <div class="form-group">
+          <label>飲食習慣：</label>
+          <label class="checkbox-label"><input type="checkbox" name="diet" value="meat"> 葷食</label>
+          <label class="checkbox-label"><input type="checkbox" name="diet" value="veggie"> 全素/蛋奶素</label>
+        </div>
+
+        <!-- 備註欄位 -->
+        <div class="form-group">
+          <label for="note">其他需求或備註</label>
+          <textarea id="note" name="note" rows="3" placeholder="若有其他特殊需求請在此註明..."></textarea>
+        </div>
+
+        <!-- 送出按鈕 -->
+        <button type="submit">確認送出報名</button>
+
+      </form>
+    </section>
+  </main>
+
+  <footer>
+    <p>&copy; 2026 活動主辦單位. All rights reserved.</p>
+  </footer>
+
+  <script>
+    document.getElementById('signupForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      alert('恭喜！報名資料已成功送出。');
+    });
+  </script>
+
+</body>
+</html>
