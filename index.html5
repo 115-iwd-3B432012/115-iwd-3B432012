@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>饗味 Bistro & Dining - 線上點餐系統</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bistro: {
+                            50: '#fcf8f2',
+                            100: '#f7eee3',
+                            200: '#edd8c4',
+                            500: '#f28c28',
+                            600: '#e07a1b',
+                            700: '#b85e10',
+                            800: '#2b2420',
+                            900: '#1a1512',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Noto Sans TC', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .touch-action-manipulation { touch-action: manipulation; }
+        .safe-pb { padding-bottom: env(safe-area-inset-bottom); }
+        .bottom-sheet { transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+    </style>
+</head>
+<body class="bg-[#f8f6f3] text-gray-800 font-sans antialiased min-h-screen flex flex-col pb-28 md:pb-12">
+
+    <!-- 頂部深色導覽列 -->
+    <header class="sticky top-0 z-30 bg-bistro-800 text-white shadow-md">
+        <div class="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-bistro-500 flex items-center justify-center text-white font-black text-xl shadow-inner">
+                    饗
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-lg text-amber-50 leading-tight tracking-wide">饗味 Bistro</h1>
+                        <span class="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> 營業中
+                        </span>
+                    </div>
+                    <p class="text-xs text-amber-200/60 mt-0.5">法式手作與歐陸頂級餐酒體驗</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2.5">
+                <button onclick="openAdminModal()" class="hidden sm:flex items-center gap-1.5 text-xs bg-amber-900/40 hover:bg-amber-900/80 text-amber-200 border border-amber-700/50 px-3 py-2 rounded-xl font-medium transition cursor-pointer">
+                    <i class="fa-solid fa-plus text-bistro-500"></i> 店家管理
+                </button>
+                <button onclick="toggleCartModal()" class="relative bg-bistro-500 hover:bg-bistro-600 text-white px-3.5 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition shadow-md cursor-pointer">
+                    <i class="fa-solid fa-utensils"></i>
+                    <span class="hidden sm:inline">點餐單</span>
+                    <span id="cartCountBadge" class="bg-bistro-900 text-amber-400 text-xs px-2 py-0.5 rounded-full font-extrabold">0</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 水平滾動分類選單 -->
+        <div class="border-t border-amber-950/50 bg-bistro-900/90 backdrop-blur-md">
+            <div class="max-w-6xl mx-auto px-3">
+                <nav id="categoryNav" class="flex overflow-x-auto no-scrollbar py-2.5 gap-2 text-xs font-medium">
+                    <!-- JS 動態渲染分類頁籤 -->
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="max-w-6xl mx-auto px-4 py-6 flex-grow w-full space-y-6">
+        <!-- 搜尋與篩選列 -->
+        <div class="bg-white p-3.5 rounded-2xl border border-amber-900/10 shadow-sm space-y-3">
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-800/40"></i>
+                <input type="text" id="searchInput" oninput="filterMenuItems()" placeholder="搜尋餐點、食材 (如：和牛、松露)..." class="w-full pl-10 pr-4 py-2.5 bg-bistro-50/50 border border-amber-900/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-bistro-500/30 focus:border-bistro-500 text-sm">
+            </div>
+            <!-- 快速標籤 -->
+            <div class="flex flex-wrap gap-2 text-xs" id="filterTags">
+                <button onclick="toggleTagFilter('hot', this)" class="tag-btn cursor-pointer bg-bistro-50 text-amber-900/70 border border-amber-900/10 px-3 py-1.5 rounded-xl hover:border-bistro-500 transition flex items-center gap-1 font-medium">
+                    🔥 熱門
+                </button>
+                <button onclick="toggleTagFilter('vege', this)" class="tag-btn cursor-pointer bg-bistro-50 text-amber-900/70 border border-amber-900/10 px-3 py-1.5 rounded-xl hover:border-bistro-500 transition flex items-center gap-1 font-medium">
+                    🌱 素食
+                </button>
+                <button onclick="toggleTagFilter('gf', this)" class="tag-btn cursor-pointer bg-bistro-50 text-amber-900/70 border border-amber-900/10 px-3 py-1.5 rounded-xl hover:border-bistro-500 transition flex items-center gap-1 font-medium">
+                    🌾 無麩質
+                </button>
+                <button onclick="toggleTagFilter('new', this)" class="tag-btn cursor-pointer bg-bistro-50 text-amber-900/70 border border-amber-900/10 px-3 py-1.5 rounded-xl hover:border-bistro-500 transition flex items-center gap-1 font-medium">
+                    ✨ 新品
+                </button>
+            </div>
+        </div>
+
+        <!-- 菜單列表區塊 -->
+        <div id="menuContainer" class="space-y-10">
+            <!-- 由 JS 動態生成菜單分類與卡片 -->
+        </div>
+    </main>
+
+    <!-- 手機端懸浮點餐底欄 -->
+    <div class="fixed bottom-0 left-0 right-0 z-20 bg-bistro-900 text-white border-t border-amber-950/80 p-3 shadow-2xl safe-pb md:hidden">
+        <button onclick="toggleCartModal()" class="w-full bg-bistro-500 active:bg-bistro-600 text-white font-bold py-3 px-4 rounded-xl flex items-center justify-between shadow-lg transition touch-action-manipulation cursor-pointer">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-bistro-900 flex items-center justify-center text-amber-400">
+                    <i class="fa-solid fa-basket-shopping text-sm"></i>
+                </div>
+                <span class="text-sm">檢視點餐單</span>
+                <span id="mobileCartCount" class="bg-amber-100 text-bistro-900 text-xs px-2 py-0.5 rounded-full font-black">0</span>
+            </div>
+            <div class="text-right">
+                <span class="text-[10px] text-amber-200/70 block leading-tight">小計 (含 10% 服務費)</span>
+                <span id="mobileCartTotal" class="text-base font-extrabold text-white">NT$ 0</span>
+            </div>
+        </button>
+    </div>
+
+    <!-- 餐點詳情 / 客製化選項彈窗 -->
+    <div id="itemModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
+        <div class="bg-white w-full max-w-lg rounded-t-3xl md:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden bottom-sheet shadow-2xl">
+            <!-- 彈窗圖片 -->
+            <div class="relative h-56 sm:h-64 bg-amber-950 flex-shrink-0">
+                <img id="modalImg" src="" alt="餐點圖片" class="w-full h-full object-cover" onerror="handleImgError(this)">
+                <button onclick="closeItemModal()" class="absolute top-4 right-4 bg-bistro-900/70 text-white w-9 h-9 rounded-full flex items-center justify-center hover:bg-bistro-900 transition backdrop-blur-md cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <!-- 彈窗內容區 -->
+            <div class="p-6 overflow-y-auto space-y-5 flex-grow">
+                <div>
+                    <div class="flex justify-between items-start gap-2">
+                        <h3 id="modalTitle" class="text-xl font-bold text-bistro-900"></h3>
+                        <span id="modalPrice" class="text-xl font-extrabold text-bistro-600 whitespace-nowrap"></span>
+                    </div>
+                    <p id="modalDesc" class="text-xs text-gray-500 mt-2 leading-relaxed"></p>
+                </div>
+
+                <!-- 客製化選項 -->
+                <div id="customOptions" class="space-y-3 pt-3 border-t border-amber-900/10">
+                    <!-- 動態渲染選項 -->
+                </div>
+
+                <!-- 備註輸入 -->
+                <div class="pt-3 border-t border-amber-900/10">
+                    <label class="block text-xs font-bold text-bistro-800 mb-1.5">特殊飲食需求 / 備註</label>
+                    <input type="text" id="itemNote" placeholder="例如：醬汁另外放、不加洋蔥..." class="w-full px-3.5 py-2.5 bg-bistro-50/50 border border-amber-900/10 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-bistro-500">
+                </div>
+            </div>
+            <!-- 彈窗底欄數量與新增 -->
+            <div class="p-4 bg-bistro-50 border-t border-amber-900/10 flex items-center justify-between gap-4 safe-pb">
+                <div class="flex items-center border border-amber-900/20 rounded-xl bg-white p-1">
+                    <button onclick="adjustModalQty(-1)" class="w-8 h-8 flex items-center justify-center text-bistro-800 hover:bg-bistro-50 rounded-lg transition cursor-pointer"><i class="fa-solid fa-minus text-xs"></i></button>
+                    <span id="modalQty" class="px-3 font-bold text-sm text-bistro-900">1</span>
+                    <button onclick="adjustModalQty(1)" class="w-8 h-8 flex items-center justify-center text-bistro-800 hover:bg-bistro-50 rounded-lg transition cursor-pointer"><i class="fa-solid fa-plus text-xs"></i></button>
+                </div>
+                <button onclick="confirmAddToCart()" class="flex-grow bg-bistro-500 hover:bg-bistro-600 text-white font-bold py-3 px-4 rounded-xl shadow-md transition text-center text-sm cursor-pointer">
+                    加入點餐單 • <span id="modalSubtotal">NT$ 0</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 購物車與外送資訊填寫 Modal -->
+    <div id="cartModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4">
+        <div class="bg-white w-full max-w-xl rounded-t-3xl md:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <!-- 標頭 -->
+            <div class="p-4 bg-bistro-800 text-white flex items-center justify-between">
+                <h3 class="font-bold text-base flex items-center gap-2 text-amber-50">
+                    <i class="fa-solid fa-receipt text-bistro-500"></i> 我的點餐單明細
+                </h3>
+                <button onclick="toggleCartModal()" class="text-amber-200/60 hover:text-white w-8 h-8 rounded-full flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- 服務類型切換頁籤 (內用 / 外送) -->
+            <div class="px-4 pt-3 bg-bistro-50 border-b border-amber-900/10">
+                <div class="grid grid-cols-2 gap-2 bg-amber-900/10 p-1 rounded-xl text-xs font-bold">
+                    <button id="tabDineIn" onclick="switchOrderType('dine-in')" class="py-2.5 rounded-lg transition text-center bg-white text-bistro-600 shadow-sm cursor-pointer">
+                        🍽 到店內用
+                    </button>
+                    <button id="tabDelivery" onclick="switchOrderType('delivery')" class="py-2.5 rounded-lg transition text-center text-amber-900/60 cursor-pointer">
+                        🛵 外送到府
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-5 flex-grow">
+                <!-- 已選餐點列表 -->
+                <div>
+                    <h4 class="text-xs font-bold text-bistro-800 uppercase tracking-wider mb-2">餐點項目</h4>
+                    <div id="cartItemsList" class="space-y-3 divide-y divide-amber-900/10">
+                        <!-- 動態生成購物車項目 -->
+                    </div>
+                </div>
+
+                <!-- 訂購資訊表單 -->
+                <div id="orderForm" class="pt-4 border-t border-amber-900/10 space-y-3.5">
+                    <h4 class="text-xs font-bold text-bistro-800 uppercase tracking-wider">訂購人與配送資料</h4>
+                    
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-bistro-800 mb-1">聯絡姓名 <span class="text-red-500">*</span></label>
+                            <input type="text" id="custName" placeholder="例：林先生" class="w-full px-3 py-2 bg-bistro-50/50 border border-amber-900/10 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-bistro-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-bistro-800 mb-1">手機號碼 <span class="text-red-500">*</span></label>
+                            <input type="tel" id="custPhone" placeholder="0912345678" class="w-full px-3 py-2 bg-bistro-50/50 border border-amber-900/10 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-bistro-500">
+                        </div>
+                    </div>
+
+                    <!-- 內用專屬 -->
+                    <div id="dineInFields">
+                        <label class="block text-xs font-bold text-bistro-800 mb-1">桌號 / 座位 <span class="text-red-500">*</span></label>
+                        <input type="text" id="tableNo" placeholder="例：B02 桌" class="w-full px-3 py-2 bg-bistro-50/50 border border-amber-900/10 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-bistro-500">
+                    </div>
+
+                    <!-- 外送專屬 -->
+                    <div id="deliveryFields" class="space-y-3 hidden">
+                        <div>
+                            <label class="block text-xs font-bold text-bistro-800 mb-1">外送地址 <span class="text-red-500">*</span></label>
+                            <input type="text" id="deliveryAddr" placeholder="請輸入完整地址 (路段、號碼、樓層)" class="w-full px-3 py-2 bg-bistro-50/50 border border-amber-900/10 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-bistro-500">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-bistro-800 mb-1">預約日期 <span class="text-red-500">*</span></label>
+                                <input type="date" id="deliveryDate" class="w-full px-3 py-2 bg-bistro-50/50 border border-amber-900/10 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-bistro-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-bistro-800 mb-1">希望送達時間 <span class="text-red-500">*</span></label>
+                                <select id="deliveryTime" class="w-full px-3 py-2 bg-bistro-50/50 border border-amber-900/10 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-bistro-500">
+                                    <option value="">選擇時段</option>
+                                    <option value="12:00 - 12:30">12:00 - 12:30</option>
+                                    <option value="12:30 - 13:00">12:30 - 13:00</option>
+                                    <option value="18:00 - 18:30">18:00 - 18:30</option>
+                                    <option value="18:30 - 19:00">18:30 - 19:00</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-bistro-800 mb-1">外送備註 / 無接觸配送</label>
+                            <input type="text" id="deliveryNote" placeholder="例：請放管理室、送達前請打電話..." class="w-full px-3 py-2 bg-bistro-50/50 border border-amber-900/10 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-bistro-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 金額算明細 -->
+                <div class="bg-bistro-50 p-4 rounded-2xl border border-amber-900/10 space-y-2 text-xs text-amber-950/80">
+                    <div class="flex justify-between">
+                        <span>餐點小計</span>
+                        <span id="summarySubtotal" class="font-bold">NT$ 0</span>
+                    </div>
+                    <div id="deliveryFeeRow" class="flex justify-between text-bistro-600 hidden">
+                        <span>外送運費 (滿 NT$ 800 免運)</span>
+                        <span id="summaryDeliveryFee" class="font-bold">NT$ 60</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>10% 服務費 / 包裝費</span>
+                        <span id="summaryServiceFee" class="font-bold">NT$ 0</span>
+                    </div>
+                    <div class="flex justify-between text-sm font-extrabold text-bistro-900 pt-2 border-t border-amber-900/10">
+                        <span>總計金額</span>
+                        <span id="summaryGrandTotal" class="text-bistro-600 text-base">NT$ 0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底欄提交 -->
+            <div class="p-4 bg-white border-t border-amber-900/10 safe-pb">
+                <button onclick="validateAndPreviewOrder()" class="w-full bg-bistro-500 hover:bg-bistro-600 text-white font-bold py-3 rounded-xl shadow-md transition text-center text-sm flex items-center justify-center gap-2 cursor-pointer">
+                    <span>核對預訂摘要並送出</span>
+                    <i class="fa-solid fa-arrow-right text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 預訂摘要最終核對 Modal -->
+    <div id="summaryPreviewModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl p-6 space-y-5">
+            <div class="text-center border-b border-amber-900/10 pb-4">
+                <div class="w-12 h-12 bg-bistro-50 text-bistro-600 rounded-2xl flex items-center justify-center mx-auto mb-2 text-xl border border-amber-900/10">
+                    <i class="fa-solid fa-clipboard-check"></i>
+                </div>
+                <h3 class="text-lg font-bold text-bistro-900">請核對您的預訂摘要</h3>
+                <p class="text-xs text-gray-500 mt-0.5">請確認配送資訊與點餐明細無誤後送出</p>
+            </div>
+
+            <div id="previewContent" class="space-y-3 text-xs text-bistro-900 bg-bistro-50/70 p-4 rounded-2xl border border-amber-900/10 leading-relaxed">
+                <!-- JS 動態填入摘要內容 -->
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-1">
+                <button onclick="closePreviewModal()" class="w-full py-2.5 border border-amber-900/20 text-bistro-800 font-bold rounded-xl hover:bg-bistro-50 transition text-xs cursor-pointer">
+                    返回修改
+                </button>
+                <button onclick="submitFinalOrder()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md transition text-xs cursor-pointer">
+                    確認送出訂單
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 訂單完成成功彈窗 -->
+    <div id="successModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+            <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto text-3xl">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <div>
+                <h3 class="text-xl font-bold text-bistro-900">預訂成功送出！</h3>
+                <p class="text-xs text-gray-500 mt-1">訂單編號：<span id="successOrderId" class="font-mono text-bistro-600 font-bold">#ORD-839210</span></p>
+            </div>
+            <p class="text-xs text-gray-600 leading-relaxed bg-emerald-50/60 p-3.5 rounded-xl border border-emerald-200/50">
+                主廚已接單並準備食材！預計備餐時間約 <strong class="text-bistro-900">20-30 分鐘</strong>。外送專員將於送達前致電給您。
+            </p>
+            <button onclick="resetOrder()" class="w-full bg-bistro-800 hover:bg-bistro-900 text-amber-50 font-bold py-3 rounded-xl shadow transition text-xs cursor-pointer">
+                回到菜單主頁
+            </button>
+        </div>
+    </div>
+
+    <!-- 店家新增品項 Modal -->
+    <div id="adminModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-amber-900/10 pb-3">
+                <h3 class="font-bold text-base text-bistro-900">➕ 新增菜單品項</h3>
+                <button onclick="closeAdminModal()" class="text-gray-400 hover:text-gray-600 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-bold mb-1">分類</label>
+                    <select id="newItemCategory" class="w-full p-2.5 bg-bistro-50/50 border border-amber-900/10 rounded-xl"></select>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">菜單名稱</label>
+                    <input type="text" id="newItemName" class="w-full p-2.5 bg-bistro-50/50 border border-amber-900/10 rounded-xl" placeholder="例如：法式波士頓龍蝦濃湯">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-bold mb-1">單價 (NT$)</label>
+                        <input type="number" id="newItemPrice" class="w-full p-2.5 bg-bistro-50/50 border border-amber-900/10 rounded-xl" placeholder="420">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">標籤</label>
+                        <select id="newItemTag" class="w-full p-2.5 bg-bistro-50/50 border border-amber-900/10 rounded-xl">
+                            <option value="">無</option>
+                            <option value="hot">熱門</option>
+                            <option value="vege">素食</option>
+                            <option value="gf">無麩質</option>
+                            <option value="new">新品</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">圖片網址 (URL)</label>
+                    <input type="text" id="newItemImg" class="w-full p-2.5 bg-bistro-50/50 border border-amber-900/10 rounded-xl" placeholder="https://images.unsplash.com/...">
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">餐點描述</label>
+                    <textarea id="newItemDesc" class="w-full p-2.5 bg-bistro-50/50 border border-amber-900/10 rounded-xl h-16" placeholder="描述食材特色與風味..."></textarea>
+                </div>
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeAdminModal()" class="w-1/2 py-2.5 border border-amber-900/10 rounded-xl font-bold text-gray-600 text-xs cursor-pointer">取消</button>
+                <button onclick="addNewMenuItem()" class="w-1/2 py-2.5 bg-bistro-500 text-white rounded-xl font-bold text-xs shadow-md cursor-pointer">儲存新增</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript 業務邏輯與資料驅動 -->
+    <script>
+        // 菜單資料庫
+        let menuData = [
+            {
+                category: "主廚推薦",
+                items: [
+                    { id: "c1", name: "威靈頓熟成安格斯牛排", price: 980, img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=80", desc: "金黃酥翠酥皮包裹頂級安格斯菲力，搭配磨坊蘑菇醬與紅酒波爾多醬汁。", tag: "hot", options: ["三分熟", "五分熟", "七分熟"] },
+                    { id: "c2", name: "西班牙海鮮燉飯 (Paella)", price: 680, img: "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=600&q=80", desc: "頂級番紅花香料燉煮天然大蝦、淡菜、透抽與西班牙臘腸，鮮美無比。", tag: "hot" },
+                    { id: "c3", name: "黑松露炙燒和牛堡", price: 380, img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80", desc: "澳洲 M9 和牛手打多汁漢堡肉，搭配手作黑松露蛋黃醬與熟成切達起司。", tag: "hot" }
+                ]
+            },
+            {
+                category: "主餐與排餐",
+                items: [
+                    { id: "m1", name: "法式香蒜奶油烤肋眼 (8oz)", price: 720, img: "https://images.unsplash.com/photo-1558030006-450675393462?auto=format&fit=crop&w=600&q=80", desc: "特選冷藏安格斯肋眼，佐經典香草蒜香奶油與現烤整顆香蒜。", tag: "hot", options: ["三分熟", "五分熟", "七分熟"] },
+                    { id: "m2", name: "奶油明太子嫩雞義大利麵", price: 360, img: "https://images.unsplash.com/photo-1621996346565-e3d5d6281288?auto=format&fit=crop&w=600&q=80", desc: "日本博多明太子結合特濃鮮奶油與舒肥香煎雞胸肉。", tag: "new", options: ["正常辣", "微辣", "不辣"] },
+                    { id: "m3", name: "法式香蒜奶油煎干貝", price: 360, img: "https://images.unsplash.com/photo-1532550907401-a500c9a57435?auto=format&fit=crop&w=600&q=80", desc: "北海道生食級干貝雙面煎至金黃，搭配香草奶油與海鹽。", tag: "gf" },
+                    { id: "m4", name: "黑松露野菇燉飯", price: 380, img: "https://images.unsplash.com/photo-1633964913295-ceb43826e7c9?auto=format&fit=crop&w=600&q=80", desc: "濃郁義大利黑松露醬配綜合野菇與帕馬森起司。", tag: "vege" }
+                ]
+            },
+            {
+                category: "手作披薩",
+                items: [
+                    { id: "p1", name: "瑪格麗特經典披薩 (10吋)", price: 320, img: "https://images.unsplash.com/photo-1604382354936-07c5d9983bd3?auto=format&fit=crop&w=600&q=80", desc: "新鮮莫札瑞拉起司、手做聖馬札諾番茄醬汁與新鮮羅勒葉。", tag: "vege" }
+                ]
+            },
+            {
+                category: "沙拉前菜",
+                items: [
+                    { id: "s1", name: "經典凱薩沙拉佐香煎雞肉", price: 240, img: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=600&q=80", desc: "新鮮蘿蔓生菜、帕馬森起司刨絲、香脆麵包丁與舒肥香煎雞肉。", tag: "" }
+                ]
+            },
+            {
+                category: "暖心濃湯",
+                items: [
+                    { id: "soup1", name: "法式經典洋蔥濃湯", price: 220, img: "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=600&q=80", desc: "焦糖化洋蔥慢火燉煮 6 小時，覆蓋厚起司與法式長棍麵包焗烤。", tag: "hot" }
+                ]
+            },
+            {
+                category: "法式甜點",
+                items: [
+                    { id: "d1", name: "法式焦糖瑪奇朵烤布蕾", price: 160, img: "https://images.unsplash.com/photo-1470124182917-cc6e71b22ecc?auto=format&fit=crop&w=600&q=80", desc: "馬達加斯加香草籽布蕾，現燒薄脆金黃焦糖衣。", tag: "hot" }
+                ]
+            },
+            {
+                category: "特調飲品",
+                items: [
+                    { id: "b1", name: "西西里冰檸檬氣泡咖啡", price: 150, img: "https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=600&q=80", desc: "特調濃縮咖啡搭配屏東鮮採檸檬汁與氣泡感受。", tag: "new", options: ["全糖", "少糖", "無糖"] }
+                ]
+            }
+        ];
+
+        // 全域狀態
+        let cart = [];
+        let currentOrderType = 'dine-in';
+        let selectedItemForModal = null;
+        let selectedModalQty = 1;
+        let selectedOptions = [];
+        let activeTagFilter = null;
+
+        // 初始化
+        window.addEventListener('DOMContentLoaded', () => {
+            renderCategoriesNav();
+            renderMenu();
+            
+            const dateInput = document.getElementById('deliveryDate');
+            if (dateInput) {
+                const today = new Date().toISOString().split('T')[0];
+                dateInput.min = today;
+                dateInput.value = today;
+            }
+        });
+
+        function handleImgError(img) {
+            img.onerror = null;
+            img.src = "https://images.unsplash.com/photo-1498837167922-ddd27525d352?auto=format&fit=crop&w=600&q=80";
+        }
+
+        function renderCategoriesNav() {
+            const nav = document.getElementById('categoryNav');
+            if (!nav) return;
+            nav.innerHTML = menuData.map((cat, idx) => `
+                <button onclick="scrollToCategory('${cat.category}')" class="px-3.5 py-1.5 rounded-full whitespace-nowrap transition border ${idx === 0 ? 'bg-bistro-500 text-white border-bistro-500 font-bold' : 'bg-bistro-800/60 text-amber-100/80 border-amber-900/30 hover:bg-bistro-800'} flex items-center gap-1.5 cursor-pointer">
+                    <span>${cat.category}</span>
+                    <span class="text-[10px] bg-black/20 px-1.5 py-0.2 rounded-full">${cat.items.length}</span>
+                </button>
+            `).join('');
+        }
+
+        function scrollToCategory(catName) {
+            const el = document.getElementById(`cat-${catName}`);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function renderMenu() {
+            const container = document.getElementById('menuContainer');
+            if (!container) return;
+            const searchVal = document.getElementById('searchInput') ? document.getElementById('searchInput').value.toLowerCase().trim() : '';
+
+            container.innerHTML = menuData.map(cat => {
+                const filteredItems = cat.items.filter(item => {
+                    const matchSearch = item.name.toLowerCase().includes(searchVal) || item.desc.toLowerCase().includes(searchVal);
+                    const matchTag = !activeTagFilter || item.tag === activeTagFilter;
+                    return matchSearch && matchTag;
+                });
+
+                if (filteredItems.length === 0) return '';
+
+                return `
+                    <section id="cat-${cat.category}" class="scroll-mt-36">
+                        <div class="flex items-center justify-between mb-4 border-b border-amber-900/10 pb-2">
+                            <h2 class="text-base font-bold text-bistro-900 flex items-center gap-2">
+                                <span class="w-2 h-4 bg-bistro-500 rounded-full inline-block"></span>
+                                ${cat.category}
+                            </h2>
+                            <span class="text-xs text-gray-400">共 ${filteredItems.length} 項</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                            ${filteredItems.map(item => `
+                                <div onclick="openItemModal('${item.id}')" class="bg-white rounded-2xl overflow-hidden border border-amber-900/10 shadow-sm hover:shadow-md transition duration-200 flex flex-col justify-between cursor-pointer group">
+                                    <div>
+                                        <div class="relative h-44 bg-amber-950 overflow-hidden">
+                                            <img src="${item.img}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" onerror="handleImgError(this)">
+                                            <div class="absolute top-2.5 left-2.5 flex flex-wrap gap-1">
+                                                ${item.tag === 'hot' ? '<span class="bg-amber-500 text-white text-[10px] font-black px-2 py-0.5 rounded-md shadow-sm">🔥 熱門</span>' : ''}
+                                                ${item.tag === 'vege' ? '<span class="bg-emerald-600 text-white text-[10px] font-black px-2 py-0.5 rounded-md shadow-sm">🌱 素食</span>' : ''}
+                                                ${item.tag === 'gf' ? '<span class="bg-amber-800 text-white text-[10px] font-black px-2 py-0.5 rounded-md shadow-sm">🌾 無麩質</span>' : ''}
+                                                ${item.tag === 'new' ? '<span class="bg-sky-500 text-white text-[10px] font-black px-2 py-0.5 rounded-md shadow-sm">✨ NEW</span>' : ''}
+                                            </div>
+                                        </div>
+                                        <div class="p-4">
+                                            <h3 class="font-bold text-bistro-900 text-sm group-hover:text-bistro-600 transition">${item.name}</h3>
+                                            <p class="text-xs text-gray-500 line-clamp-2 mt-1.5 leading-relaxed">${item.desc}</p>
+                                        </div>
+                                    </div>
+                                    <div class="p-4 pt-0 flex justify-between items-center mt-2 border-t border-amber-900/5">
+                                        <div class="mt-2">
+                                            <span class="text-[10px] text-gray-400 block">價格</span>
+                                            <span class="font-extrabold text-bistro-600 text-base">NT$ ${item.price}</span>
+                                        </div>
+                                        <button class="bg-amber-50 hover:bg-bistro-500 text-bistro-600 hover:text-white px-3 py-1.5 rounded-xl text-xs font-bold border border-amber-900/10 transition flex items-center gap-1 shadow-sm mt-2 cursor-pointer">
+                                            <i class="fa-solid fa-plus text-[10px]"></i> 新增至點餐單
+                                        </button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </section>
+                `;
+            }).join('');
+        }
+
+        function filterMenuItems() { renderMenu(); }
+
+        function toggleTagFilter(tag, btnElem) {
+            activeTagFilter = activeTagFilter === tag ? null : tag;
+            document.querySelectorAll('.tag-btn').forEach(btn => {
+                btn.classList.remove('bg-bistro-500', 'text-white');
+                btn.classList.add('bg-bistro-50', 'text-amber-900/70');
+            });
+            if (activeTagFilter && btnElem) {
+                btnElem.classList.remove('bg-bistro-50', 'text-amber-900/70');
+                btnElem.classList.add('bg-bistro-500', 'text-white');
+            }
+            renderMenu();
+        }
+
+        function openItemModal(itemId) {
+            let item = null;
+            menuData.forEach(cat => {
+                const found = cat.items.find(i => i.id === itemId);
+                if (found) item = found;
+            });
+            if (!item) return;
+
+            selectedItemForModal = item;
+            selectedModalQty = 1;
+            selectedOptions = item.options ? [item.options[0]] : [];
+
+            document.getElementById('modalImg').src = item.img;
+            document.getElementById('modalTitle').innerText = item.name;
+            document.getElementById('modalPrice').innerText = `NT$ ${item.price}`;
+            document.getElementById('modalDesc').innerText = item.desc;
+            document.getElementById('modalQty').innerText = selectedModalQty;
+            document.getElementById('itemNote').value = '';
+
+            const optsContainer = document.getElementById('customOptions');
+            if (item.options && item.options.length > 0) {
+                optsContainer.innerHTML = `
+                    <label class="block text-xs font-bold text-bistro-800">選擇規格 / 客製化</label>
+                    <div class="flex flex-wrap gap-2">
+                        ${item.options.map((opt, idx) => `
+                            <button onclick="selectOption('${opt}')" class="opt-btn cursor-pointer px-3.5 py-1.5 rounded-xl border text-xs transition font-medium ${idx === 0 ? 'border-bistro-500 bg-amber-50 text-bistro-600 font-bold' : 'border-amber-900/10 text-gray-700'}">
+                                ${opt}
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+            } else {
+                optsContainer.innerHTML = '';
+            }
+
+            updateModalSubtotal();
+            document.getElementById('itemModal').classList.remove('hidden');
+        }
+
+        function closeItemModal() {
+            document.getElementById('itemModal').classList.add('hidden');
+        }
+
+        function selectOption(opt) {
+            selectedOptions = [opt];
+            document.querySelectorAll('.opt-btn').forEach(btn => {
+                if (btn.innerText.trim() === opt) {
+                    btn.className = "opt-btn cursor-pointer px-3.5 py-1.5 rounded-xl border text-xs transition border-bistro-500 bg-amber-50 text-bistro-600 font-bold";
+                } else {
+                    btn.className = "opt-btn cursor-pointer px-3.5 py-1.5 rounded-xl border text-xs transition border-amber-900/10 text-gray-700";
+                }
+            });
+        }
+
+        function adjustModalQty(delta) {
+            selectedModalQty = Math.max(1, selectedModalQty + delta);
+            document.getElementById('modalQty').innerText = selectedModalQty;
+            updateModalSubtotal();
+        }
+
+        function updateModalSubtotal() {
+            if (!selectedItemForModal) return;
+            const subtotal = selectedItemForModal.price * selectedModalQty;
+            document.getElementById('modalSubtotal').innerText = `NT$ ${subtotal}`;
+        }
+
+        function confirmAddToCart() {
+            if (!selectedItemForModal) return;
+            const note = document.getElementById('itemNote').value.trim();
+            
+            cart.push({
+                cartId: Date.now(),
+                id: selectedItemForModal.id,
+                name: selectedItemForModal.name,
+                price: selectedItemForModal.price,
+                qty: selectedModalQty,
+                options: [...selectedOptions],
+                note: note
+            });
+
+            closeItemModal();
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const serviceFee = Math.round(subtotal * 0.1);
+
+            document.getElementById('cartCountBadge').innerText = totalQty;
+            document.getElementById('mobileCartCount').innerText = totalQty;
+            document.getElementById('mobileCartTotal').innerText = `NT$ ${subtotal + serviceFee}`;
+
+            renderCartItems();
+            calculateCartTotals();
+        }
+
+        function renderCartItems() {
+            const container = document.getElementById('cartItemsList');
+            if (cart.length === 0) {
+                container.innerHTML = `<p class="text-center text-xs text-gray-400 py-8">點餐單目前是空的，快去挑選美味餐點吧！</p>`;
+                return;
+            }
+
+            container.innerHTML = cart.map((item, idx) => `
+                <div class="py-3 flex justify-between items-center text-xs">
+                    <div class="flex-grow pr-2">
+                        <div class="font-bold text-bistro-900 text-sm">${item.name}</div>
+                        ${item.options.length > 0 ? `<div class="text-gray-500 mt-0.5">選項: ${item.options.join(', ')}</div>` : ''}
+                        ${item.note ? `<div class="text-bistro-600 mt-0.5">備註: ${item.note}</div>` : ''}
+                        <div class="text-gray-400 mt-0.5">NT$ ${item.price}</div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="flex items-center border border-amber-900/10 rounded-lg bg-bistro-50">
+                            <button onclick="changeCartQty(${idx}, -1)" class="px-2 py-1 text-gray-600 hover:bg-white rounded-l-lg cursor-pointer"><i class="fa-solid fa-minus text-[10px]"></i></button>
+                            <span class="px-2 font-bold text-bistro-900 text-xs">${item.qty}</span>
+                            <button onclick="changeCartQty(${idx}, 1)" class="px-2 py-1 text-gray-600 hover:bg-white rounded-r-lg cursor-pointer"><i class="fa-solid fa-plus text-[10px]"></i></button>
+                        </div>
+                        <span class="font-extrabold text-bistro-900 text-xs w-16 text-right">NT$ ${item.price * item.qty}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function changeCartQty(idx, delta) {
+            cart[idx].qty += delta;
+            if (cart[idx].qty <= 0) cart.splice(idx, 1);
+            updateCartUI();
+        }
+
+        function switchOrderType(type) {
+            currentOrderType = type;
+            const tabDineIn = document.getElementById('tabDineIn');
+            const tabDelivery = document.getElementById('tabDelivery');
+            const dineInFields = document.getElementById('dineInFields');
+            const deliveryFields = document.getElementById('deliveryFields');
+            const deliveryFeeRow = document.getElementById('deliveryFeeRow');
+
+            if (type === 'dine-in') {
+                tabDineIn.className = "py-2.5 rounded-lg transition text-center bg-white text-bistro-600 shadow-sm cursor-pointer";
+                tabDelivery.className = "py-2.5 rounded-lg transition text-center text-amber-900/60 cursor-pointer";
+                dineInFields.classList.remove('hidden');
+                deliveryFields.classList.add('hidden');
+                deliveryFeeRow.classList.add('hidden');
+            } else {
+                tabDelivery.className = "py-2.5 rounded-lg transition text-center bg-white text-bistro-600 shadow-sm cursor-pointer";
+                tabDineIn.className = "py-2.5 rounded-lg transition text-center text-amber-900/60 cursor-pointer";
+                dineInFields.classList.add('hidden');
+                deliveryFields.classList.remove('hidden');
+                deliveryFeeRow.classList.remove('hidden');
+            }
+            calculateCartTotals();
+        }
+
+        function calculateCartTotals() {
+            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const serviceFee = Math.round(subtotal * 0.1);
+            let deliveryFee = 0;
+
+            if (currentOrderType === 'delivery') {
+                deliveryFee = subtotal >= 800 ? 0 : 60;
+            }
+
+            const grandTotal = subtotal + serviceFee + deliveryFee;
+
+            document.getElementById('summarySubtotal').innerText = `NT$ ${subtotal}`;
+            document.getElementById('summaryServiceFee').innerText = `NT$ ${serviceFee}`;
+            document.getElementById('summaryDeliveryFee').innerText = deliveryFee === 0 ? "免運" : `NT$ ${deliveryFee}`;
+            document.getElementById('summaryGrandTotal').innerText = `NT$ ${grandTotal}`;
+        }
+
+        function toggleCartModal() {
+            document.getElementById('cartModal').classList.toggle('hidden');
+        }
+
+        function validateAndPreviewOrder() {
+            if (cart.length === 0) {
+                alert('請先加入餐點至點餐單再進行結帳！');
+                return;
+            }
+
+            const name = document.getElementById('custName').value.trim();
+            const phone = document.getElementById('custPhone').value.trim();
+
+            if (!name) {
+                alert('請填寫【聯絡姓名】！');
+                return;
+            }
+            if (!phone || !/^09\d{8}$/.test(phone)) {
+                alert('請填寫正確的手機號碼 (例如：0912345678)！');
+                return;
+            }
+
+            if (currentOrderType === 'dine-in') {
+                const tableNo = document.getElementById('tableNo').value.trim();
+                if (!tableNo) {
+                    alert('請填寫【桌號 / 座位】！');
+                    return;
+                }
+            } else {
+                const addr = document.getElementById('deliveryAddr').value.trim();
+                const date = document.getElementById('deliveryDate').value;
+                const time = document.getElementById('deliveryTime').value;
+
+                if (!addr) {
+                    alert('請填寫【外送地址】！');
+                    return;
+                }
+                if (!date) {
+                    alert('請選擇【預約配送日期】！');
+                    return;
+                }
+                if (!time) {
+                    alert('請選擇【希望送達時間】！');
+                    return;
+                }
+            }
+
+            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const serviceFee = Math.round(subtotal * 0.1);
+            const deliveryFee = currentOrderType === 'delivery' ? (subtotal >= 800 ? 0 : 60) : 0;
+            const grandTotal = subtotal + serviceFee + deliveryFee;
+
+            let html = `
+                <div class="border-b border-amber-900/10 pb-2.5 space-y-1">
+                    <p><strong>用餐型態：</strong> ${currentOrderType === 'dine-in' ? '🍽 到店內用' : '🛵 外送到府'}</p>
+                    <p><strong>訂購人：</strong> ${name} (${phone})</p>
+                    ${currentOrderType === 'dine-in' 
+                        ? `<p><strong>桌號：</strong> ${document.getElementById('tableNo').value}</p>` 
+                        : `<p><strong>外送地址：</strong> ${document.getElementById('deliveryAddr').value}</p>
+                           <p><strong>預約時間：</strong> ${document.getElementById('deliveryDate').value} ${document.getElementById('deliveryTime').value}</p>
+                           ${document.getElementById('deliveryNote').value ? `<p><strong>外送備註：</strong> ${document.getElementById('deliveryNote').value}</p>` : ''}`
+                    }
+                </div>
+                <div class="space-y-1 py-1">
+                    <p class="font-bold">點餐摘要：</p>
+                    <ul class="list-disc pl-4 space-y-0.5">
+                        ${cart.map(i => `<li>${i.name} x ${i.qty} - NT$ ${i.price * i.qty}</li>`).join('')}
+                    </ul>
+                </div>
+                <div class="pt-2 border-t border-amber-900/10 flex justify-between font-extrabold text-bistro-900 text-sm">
+                    <span>應付總金額</span>
+                    <span class="text-bistro-600">NT$ ${grandTotal}</span>
+                </div>
+            `;
+
+            document.getElementById('previewContent').innerHTML = html;
+            document.getElementById('summaryPreviewModal').classList.remove('hidden');
+        }
+
+        function closePreviewModal() {
+            document.getElementById('summaryPreviewModal').classList.add('hidden');
+        }
+
+        function submitFinalOrder() {
+            closePreviewModal();
+            toggleCartModal();
+            document.getElementById('successOrderId').innerText = `#ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+            document.getElementById('successModal').classList.remove('hidden');
+        }
+
+        function resetOrder() {
+            cart = [];
+            updateCartUI();
+            document.getElementById('successModal').classList.add('hidden');
+        }
+
+        function openAdminModal() {
+            const select = document.getElementById('newItemCategory');
+            select.innerHTML = menuData.map(c => `<option value="${c.category}">${c.category}</option>`).join('');
+            document.getElementById('adminModal').classList.remove('hidden');
+        }
+
+        function closeAdminModal() {
+            document.getElementById('adminModal').classList.add('hidden');
+        }
+
+        function addNewMenuItem() {
+            const cat = document.getElementById('newItemCategory').value;
+            const name = document.getElementById('newItemName').value.trim();
+            const price = parseInt(document.getElementById('newItemPrice').value);
+            const tag = document.getElementById('newItemTag').value;
+            const img = document.getElementById('newItemImg').value.trim() || "https://images.unsplash.com/photo-1498837167922-ddd27525d352?auto=format&fit=crop&w=600&q=80";
+            const desc = document.getElementById('newItemDesc').value.trim();
+
+            if (!name || isNaN(price)) {
+                alert('請完整填寫菜單名稱與單價！');
+                return;
+            }
+
+            const targetCategory = menuData.find(c => c.category === cat);
+            if (targetCategory) {
+                targetCategory.items.unshift({
+                    id: `custom-${Date.now()}`,
+                    name, price, img, desc, tag
+                });
+                renderMenu();
+                renderCategoriesNav();
+                closeAdminModal();
+                alert(`成功新增「${name}」至 ${cat}！`);
+            }
+        }
+    </script>
+</body>
+</html>
