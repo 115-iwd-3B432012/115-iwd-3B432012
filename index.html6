@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouBike 即時車位（臺中）</title>
+  <style>
+    :root {
+      --primary: #2b579a;
+      --bg: #f4f6f9;
+      --card-bg: #ffffff;
+      --text: #333333;
+      --danger: #d9534f;
+      --success: #5cb85c;
+      --border: #e1e4e8;
+    }
+    body {
+      font-family: "Microsoft JhengHei", system-ui, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    h1 {
+      color: var(--primary);
+      margin-bottom: 10px;
+    }
+    .controls {
+      background: var(--card-bg);
+      padding: 15px 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .search-group, .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    input[type="text"], select {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 15px;
+    }
+    button {
+      padding: 8px 16px;
+      background-color: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: bold;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--card-bg);
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: var(--primary);
+      margin-bottom: 5px;
+    }
+    .card-meta {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 12px;
+    }
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+    .stat-item {
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 24px;
+      font-weight: bold;
+    }
+    .stat-value.zero {
+      color: var(--danger);
+    }
+    .stat-value.available {
+      color: var(--success);
+    }
+    .stat-label {
+      font-size: 12px;
+      color: #777;
+    }
+    .status-msg {
+      text-align: center;
+      font-size: 18px;
+      margin: 40px 0;
+      color: #666;
+    }
+    .status-msg.error {
+      color: var(--danger);
+      font-weight: bold;
+    }
+    footer {
+      margin-top: 40px;
+      text-align: center;
+      font-size: 13px;
+      color: #777;
+      border-top: 1px solid var(--border);
+      padding-top: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>YouBike 即時車位（臺中）</h1>
+    </header>
+
+    <div class="controls">
+      <div class="search-group">
+        <input type="text" id="searchInput" value="勤益" placeholder="搜尋站名關鍵字">
+        <button id="searchBtn">搜尋</button>
+      </div>
+      <div class="filter-group">
+        <label>
+          <input type="checkbox" id="availableOnly"> 只看有車可借
+        </label>
+        <select id="sortSelect">
+          <option value="name">依站名排序</option>
+          <option value="bikesDesc">可借車輛多到少</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="statusMsg" class="status-msg">資料載入中…</div>
+    <div id="cardGrid" class="grid"></div>
+
+    <footer>
+      資料來源：臺中市政府交通局，政府資料開放平臺（政府資料開放授權條款第 1 版）。
+    </footer>
+  </div>
+
+  <script>
+    const API_URL = "https://newdatacenter.taichung.gov.tw/api/v1/no-auth/resource.download?rid=bf0fee92-9980-418c-a095-2eacf2eb49f6";
+    let rawData = [];
+
+    const searchInput = document.getElementById("searchInput");
+    const searchBtn = document.getElementById("searchBtn");
+    const availableOnly = document.getElementById("availableOnly");
+    const sortSelect = document.getElementById("sortSelect");
+    const statusMsg = document.getElementById("statusMsg");
+    const cardGrid = document.getElementById("cardGrid");
+
+    function formatDate(timeStr) {
+      if (!timeStr || timeStr.length < 14) return timeStr;
+      const y = timeStr.substring(0, 4);
+      const m = timeStr.substring(4, 6);
+      const d = timeStr.substring(6, 8);
+      const hh = timeStr.substring(8, 10);
+      const mm = timeStr.substring(10, 12);
+      const ss = timeStr.substring(12, 14);
+      return `${y}/${m}/${d} ${hh}:${mm}:${ss}`;
+    }
+
+    async function fetchData() {
+      statusMsg.style.display = "block";
+      statusMsg.className = "status-msg";
+      statusMsg.textContent = "資料載入中…";
+      cardGrid.innerHTML = "";
+
+      try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error(`HTTP 錯誤碼：${res.status}`);
+        rawData = await res.json();
+        statusMsg.style.display = "none";
+        render();
+      } catch (err) {
+        statusMsg.style.display = "block";
+        statusMsg.className = "status-msg error";
+        statusMsg.textContent = `資料讀取失敗：${err.message}`;
+      }
+    }
+
+    function render() {
+      const keyword = searchInput.value.trim().toLowerCase();
+      const onlyAvailable = availableOnly.checked;
+      const sortBy = sortSelect.value;
+
+      let filtered = rawData.filter(item => {
+        const cleanName = (item.sna || "").replace(/^YouBike2\.0_/, "");
+        const matchKey = cleanName.toLowerCase().includes(keyword) || 
+                         (item.ar || "").toLowerCase().includes(keyword) ||
+                         (item.sarea || "").toLowerCase().includes(keyword);
+        
+        const bikeCount = Number(item.sbi || 0);
+        const matchAvailable = onlyAvailable ? bikeCount > 0 : true;
+
+        return matchKey && matchAvailable;
+      });
+
+      if (sortBy === "name") {
+        filtered.sort((a, b) => a.sna.localeCompare(b.sna, "zh-Hant"));
+      } else if (sortBy === "bikesDesc") {
+        filtered.sort((a, b) => Number(b.sbi || 0) - Number(a.sbi || 0));
+      }
+
+      const displayData = filtered.slice(0, 12);
+
+      if (displayData.length === 0) {
+        statusMsg.style.display = "block";
+        statusMsg.className = "status-msg";
+        statusMsg.textContent = "找不到符合條件的站點。";
+        cardGrid.innerHTML = "";
+        return;
+      }
+
+      statusMsg.style.display = "none";
+      cardGrid.innerHTML = displayData.map(item => {
+        const cleanName = item.sna.replace(/^YouBike2\.0_/, "");
+        const sbiNum = Number(item.sbi);
+        const bempNum = Number(item.bemp);
+        const formattedTime = formatDate(item.mday);
+
+        return `
+          <div class="card">
+            <div>
+              <div class="card-title">${cleanName}</div>
+              <div class="card-meta">${item.sarea || ""}｜${item.ar || ""}</div>
+            </div>
+            <div>
+              <div class="stats">
+                <div class="stat-item">
+                  <div class="stat-value ${sbiNum === 0 ? 'zero' : 'available'}">${sbiNum}</div>
+                  <div class="stat-label">可借車輛</div>
+                </div>
+                <div class="stat-item">
+                  <div class="stat-value">${bempNum}</div>
+                  <div class="stat-label">可還空位</div>
+                </div>
+                <div class="stat-item">
+                  <div class="stat-value" style="font-size: 18px; color: #555;">${item.tot}</div>
+                  <div class="stat-label">總車位</div>
+                </div>
+              </div>
+              <div class="card-meta" style="margin-top: 10px; margin-bottom: 0; text-align: right;">
+                更新時間：${formattedTime}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    searchBtn.addEventListener("click", render);
+    searchInput.addEventListener("keyup", (e) => { if (e.key === "Enter") render(); });
+    availableOnly.addEventListener("change", render);
+    sortSelect.addEventListener("change", render);
+
+    fetchData();
+  </script>
+</body>
+</html>
