@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>海島港口物流｜互動 3D 地圖</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.55 system-ui,sans-serif; background:#eef3f2; color:#132b2e; }
+  main { max-width:1450px; margin:auto; padding:24px; }
+  h1 { margin:0; font-size:clamp(26px,4vw,43px); }
+  h2 { font-size:19px; margin:12px 0 6px; }
+  p { margin:8px 0; }
+  .tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0; }
+  button, select { border:1px solid #547472; padding:7px 12px; background:#fff; color:#123337; border-radius:7px; font:inherit; }
+  button { cursor:pointer; }
+  button[aria-pressed="true"] { background:#105450; color:white; }
+  :focus-visible { outline:3px solid #ca6613; outline-offset:2px; }
+  .grid { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:14px; }
+  .view { min-width:0; position:relative; overflow:hidden; border-radius:14px; background:#163344; }
+  canvas { width:100%; height:clamp(340px,63vh,730px); display:block; touch-action:none; cursor:grab; }
+  aside { background:#fff; padding:16px; border-radius:14px; }
+  #landmarks { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  #landmarks button { font-size:14px; }
+  .legend { color:#315954; font-size:14px; }
+  .state { font-weight:700; color:#235a59; }
+  .evidence { background:#f3f8f7; padding:10px; border-left:4px solid #105450; border-radius:4px; font-size:14px; line-height:1.6; }
+  @media (max-width:820px) { main { padding:12px; } .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>海島港口物流 3D 地圖（新版 Skill 生成）</h1>
+  <p>拖曳旋轉，滾輪縮放。點選任一地標，檢視物流關係動詞與教材依據。</p>
+  <div class="tools">
+    <label>場景 <select id="scene"><option value="island" selected>海島（港口預設）</option><option value="land">陸地</option><option value="building">建築物（雙層）</option></select></label>
+    <label id="floorLabel" hidden>樓層 <select id="floor"><option value="all">總覽</option><option value="0">一樓</option><option value="1">二樓</option></select></label>
+    <div class="tools" id="hours">
+      <button data-hour="7">07:00</button>
+      <button data-hour="13" aria-pressed="true">13:00</button>
+      <button data-hour="21">21:00</button>
+      <button data-hour="auto">跟隨本機時間</button>
+    </div>
+    <button id="turn">旋轉</button>
+    <button id="plus">放大</button>
+    <button id="minus">縮小</button>
+    <button id="reset">重設視角</button>
+  </div>
+  <div class="grid">
+    <div class="view"><canvas id="view" aria-label="可旋轉的港口物流立體場景"></canvas></div>
+    <aside aria-live="polite">
+      <h2>分時活動</h2>
+      <p id="activity" class="state"></p>
+      <h2>地標與教材關係</h2>
+      <div id="landmarks"></div>
+      <div id="details" class="evidence">請點選一個地標以檢視物流關係。</div>
+      <p class="legend">青色箭頭代表物流方向與動詞，點選地標後相連箭頭將轉為金色高亮。</p>
+    </aside>
+  </div>
+</main>
+<script>
+"use strict";
+const cv = document.querySelector("#view"), ctx = cv.getContext("2d");
+const q = (id) => document.getElementById(id);
+const names = ["近海漁船", "卸貨碼頭", "低溫冷藏庫", "生鮮市場"];
+const links = [
+  [0, 1, "卸貨送至", "漁船返港後，將新鮮漁獲卸貨送到碼頭進行分級。"],
+  [1, 2, "低溫轉運", "碼頭工人將分級後的魚貨迅速轉運至冷藏庫保鮮。"],
+  [2, 3, "保鮮供應", "冷藏庫維持低溫鎖鮮，按每日需求穩定供應至生鮮市場。"],
+  [3, 0, "訂單回饋", "市場銷售狀況與採購訂單回饋給漁船，規劃下次出海捕撈量。"]
+];
+const palette = ["#38bdf8", "#fbbf24", "#60a5fa", "#34d399"];
+const sets = {
+  island: [[-4.8, 0, 1.2], [-1.5, 0, 0.8], [1.5, 0, -1.8], [2.4, 0, 1.8]],
+  land: [[-4.2, 0, 1.8], [-1.5, 0, -1.8], [1.6, 0, -2.2], [3.2, 0, 1.8]],
+  building: [[-3.2, 0, 1.1], [-1.8, 2.7, -1.1], [2.0, 2.7, -1.1], [3.2, 0, 1.1]]
+};
+const state = { angle: -0.35, zoom: 1, hour: 13, selected: -1, period: "", scene: "island", floor: "all" };
+let points = [], w, h, drag;
+
+function P([x, y, z]) {
+  const c = Math.cos(state.angle), s = Math.sin(state.angle), depth = x * s + z * c;
+  const k = Math.min(w / 17, h / 10.4) * state.zoom;
+  return [w / 2 + (x * c - z * s) * k, h * 0.57 + (depth * 0.49 - y * 0.83) * k, depth];
+}
+function path(pts, color, width = 2, fill = false) {
+  const pp = pts.map(P);
+  ctx.beginPath();
+  ctx.moveTo(pp[0][0], pp[0][1]);
+  for (const [x, y] of pp.slice(1)) ctx.lineTo(x, y);
+  if (fill) { ctx.closePath(); ctx.fillStyle = color; ctx.fill(); }
+  else { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); }
+}
+function slab(x, z, y, hw, hz, color, base) {
+  const a = [x - hw, y, z - hz], b = [x + hw, y, z - hz], c = [x + hw, y, z + hz], d = [x - hw, y, z + hz];
+  const top = [a, b, c, d];
+  const sides = top.map((p, i) => [p, top[(i + 1) % 4], [top[(i + 1) % 4][0], y - 0.28, top[(i + 1) % 4][2]], [p[0], y - 0.28, p[2]]]);
+  sides.sort((aa, bb) => aa.reduce((s, p) => s + P(p)[2], 0) - bb.reduce((s, p) => s + P(p)[2], 0));
+  sides.forEach((side) => path(side, base, 0, true));
+  path(top, color, 0, true);
+}
+function marker([x, y], t, fill, fg = "#fff") {
+  ctx.font = "bold 14px system-ui";
+  const ww = ctx.measureText(t).width + 18;
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.roundRect(x - ww / 2, y - 11, ww, 22, 7);
+  ctx.fill();
+  ctx.fillStyle = fg;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(t, x, y);
+}
+function arrow(a, b, verb, active) {
+  const [x, y] = P(a), [u, v] = P(b), angle = Math.atan2(v - y, u - x);
+  const xx = u - Math.cos(angle) * 38, yy = v - Math.sin(angle) * 38;
+  ctx.strokeStyle = ctx.fillStyle = active ? "#ffdb70" : "#64e6eb";
+  ctx.lineWidth = active ? 4.5 : 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(xx, yy);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(xx, yy);
+  ctx.lineTo(xx - 13 * Math.cos(angle - 0.5), yy - 13 * Math.sin(angle - 0.5));
+  ctx.lineTo(xx - 13 * Math.cos(angle + 0.5), yy - 13 * Math.sin(angle + 0.5));
+  ctx.fill();
+  marker([(x + u) / 2, (y + v) / 2 + 18], verb, active ? "#92400e" : "#155364");
+}
+function floorShown(y) {
+  return state.scene !== "building" || state.floor === "all" || Number(state.floor) === (y > 0 ? 1 : 0);
+}
+function period() {
+  const hour = state.hour === "auto" ? new Date().getHours() : state.hour;
+  return hour >= 19 || hour < 5 ? "night" : hour < 10 ? "morning" : "day";
+}
+function schedule() {
+  if (state.scene === "building") {
+    return {
+      morning: [["理貨員", 0]],
+      day: [["批發商", 0], ["品管員", 1], ["採購員", 1]],
+      night: [["保全人員", 0], ["溫控巡檢員", 1]]
+    }[period()];
+  }
+  if (state.scene === "island") {
+    return {
+      morning: [["海鳥", 0], ["進港漁船", 0]],
+      day: [["冷凍運貨車", 0], ["市場行人", 0], ["接駁車", 0]],
+      night: [["碼頭巡檢員", 0], ["夜巡警衛", 0]]
+    }[period()];
+  }
+  return {
+    morning: [["飛鳥", 0], ["早班貨車", 0]],
+    day: [["冷凍運貨車", 0], ["市場行人", 0]],
+    night: [["巡檢人員", 0]]
+  }[period()];
+}
+function update() {
+  const visible = schedule().filter(([, f]) => floorShown(f * 2.7));
+  q("activity").textContent = ({ morning: "早晨 (07:00)", day: "白天 (13:00)", night: "夜間 (21:00)" }[period()]) + " · " + (visible.map(x => x[0]).join("、") || "此樓層無活動");
+  q("floorLabel").hidden = state.scene !== "building";
+  for (const b of q("hours").querySelectorAll("button")) {
+    b.setAttribute("aria-pressed", String(b.dataset.hour === String(state.hour)));
+  }
+  q("landmarks").replaceChildren(...names.map((name, id) => {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.disabled = !floorShown(sets[state.scene][id][1]);
+    b.setAttribute("aria-pressed", String(state.selected === id));
+    b.onclick = () => { state.selected = id; update(); };
+    return b;
+  }));
+  if (state.selected < 0) {
+    q("details").innerHTML = "請點選一個地標以檢視物流關係與教材依據。";
+  } else {
+    const matched = links.filter(([a, b]) => a === state.selected || b === state.selected);
+    q("details").innerHTML = matched.map(([a, b, word, source]) =>
+      `<strong>${names[a]} → [${word}] → ${names[b]}</strong><br>教材依據：${source}`
+    ).join("<hr style='border:0;border-top:1px solid #cbd5e1;margin:8px 0;'>");
+  }
+}
+function draw(t) {
+  const size = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio);
+  w = size.width; h = size.height;
+  if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) {
+    cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+  }
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  const mode = period();
+  if (state.period !== mode) { state.period = mode; update(); }
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, { morning: "#815e55", day: "#284c60", night: "#121b37" }[mode]);
+  grad.addColorStop(1, "#112b34");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  const bld = state.scene === "building", isle = state.scene === "island", night = mode === "night";
+  if (bld) {
+    for (const [level, y] of [[0, 0], [1, 2.7]]) {
+      if (!floorShown(y)) continue;
+      slab(0, 0, y, 5, 2.6, level ? "#6b8288" : "#56676e", "#30464f");
+      for (const x of [-3.4, 3.4]) slab(x, -1.5, y + 0.7, 1.05, 0.76, level ? "#9baeab" : "#76908e", "#496d71");
+      path([[-4, y + 0.03, 1.7], [4, y + 0.03, 1.7]], "#e9e6d7", 3);
+      if (state.floor !== "all") marker(P([0, y + 0.15, 2.4]), level ? "二樓" : "一樓", "#344b55");
+    }
+    if (state.floor === "all") {
+      for (let k = 0; k < 9; k++) slab(4, 0.9 - k * 0.20, k * 0.30, 0.40, 0.14, "#dfddd0", "#71858a");
+      marker(P([4, 1.48, 1.08]), "樓梯", "#49545b");
+    }
+  } else {
+    if (isle) slab(0, 0, -0.25, 7.6, 4.9, night ? "#1e506e" : "#2b7a9b", "#1d4a60");
+    slab(isle ? 0.55 : 0, 0, 0, isle ? 4.7 : 6.5, 3.65, night ? "#335b46" : "#6f9d64", "#425b48");
+    if (!isle) slab(-4.7, 0.65, 0.015, 1.65, 2.57, "#388ba2", "#2a6b7c");
+    if (isle) {
+      slab(-4.2, 0.9, 0.14, 0.95, 0.42, "#c3a578", "#8d7554");
+      marker(P([-4.2, 0.35, 0.9]), "碼頭棧橋", "#6b5335");
+    }
+    for (const [x, z, height] of [[2.6, -2.7, 1.15], [3.8, -2.1, 0.7], [0.5, -2.9, 0.59]]) {
+      path([[x - 0.95, 0.03, z + 0.65], [x, height, z], [x + 0.93, 0.03, z + 0.60]], night ? "#66816d" : "#8eaf7e", 0, true);
+    }
+    path([[-3.8, 0.06, 1.6], [0, 0.06, 1.6], [3.8, 0.06, 1.6]], "#cbcab8", 7);
+    path([[2.2, 0.07, -2.0], [2.2, 0.07, 1.6]], "#d8d8c4", 4);
+  }
+
+  for (const [i, [label, level]] of schedule().entries()) {
+    const y = level * 2.7;
+    if (!floorShown(y)) continue;
+    const frac = (t * 0.000105 + i * 0.33) % 1;
+    let x = -3.6 + 7.2 * (1 - Math.abs(2 * frac - 1));
+    let z = 1.6;
+    if (label.includes("漁船")) { x = -6.2 + 2.0 * (1 - Math.abs(2 * frac - 1)); z = 2.6; }
+    else if (label.includes("鳥")) { z = -1.7; }
+    const py = y + (label.includes("鳥") ? 0.95 : 0.22);
+    marker(P([x, py, z]), label, level ? "#513b77" : "#664325");
+  }
+
+  const nodes = sets[state.scene];
+  const anchor = nodes.map(([x, y, z]) => [x, y + 1.17, z]);
+  for (const [a, b, verb] of links) {
+    if (floorShown(nodes[a][1]) && floorShown(nodes[b][1])) {
+      arrow(anchor[a], anchor[b], verb, state.selected === a || state.selected === b);
+    }
+  }
+  points = [];
+  for (const [id, [x, y, z]] of nodes.entries()) {
+    if (!floorShown(y)) continue;
+    slab(x, z, y + 0.49, 0.42, 0.38, palette[id], "#365264");
+    const pp = P(anchor[id]);
+    points.push([pp, id]);
+    marker(pp, names[id], state.selected === id ? "#ffd470" : "#153440", state.selected === id ? "#13282b" : "#fff");
+  }
+  requestAnimationFrame(draw);
+}
+function zoom(n) { state.zoom = Math.max(0.70, Math.min(1.8, state.zoom * n)); }
+q("scene").onchange = (e) => { state.scene = e.target.value; state.floor = q("floor").value = "all"; state.selected = -1; update(); };
+q("floor").onchange = (e) => { state.floor = e.target.value; state.selected = -1; update(); };
+q("hours").onclick = (e) => { if (e.target.dataset.hour) { state.hour = e.target.dataset.hour === "auto" ? "auto" : Number(e.target.dataset.hour); update(); } };
+q("turn").onclick = () => state.angle += 0.38;
+q("plus").onclick = () => zoom(1.17);
+q("minus").onclick = () => zoom(0.86);
+q("reset").onclick = () => { state.angle = -0.35; state.zoom = 1; };
+cv.onwheel = (e) => { e.preventDefault(); zoom(e.deltaY > 0 ? 0.91 : 1.1); };
+cv.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY, angle: state.angle }; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove = (e) => { if (drag) state.angle = drag.angle + (e.clientX - drag.x) * 0.009; };
+cv.onpointercancel = () => drag = null;
+cv.onpointerup = (e) => {
+  if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) {
+    const bb = cv.getBoundingClientRect();
+    const hit = points.find(([[x, y]]) => Math.abs(x - (e.clientX - bb.left)) < 48 && Math.abs(y - (e.clientY - bb.top)) < 24);
+    if (hit) { state.selected = hit[1]; update(); }
+  }
+  drag = null;
+};
+update();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
